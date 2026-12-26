@@ -1,0 +1,327 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{siunitx}        % units: \SI{500}{\kilo\pascal}
+\usepackage{booktabs}       % tables
+\usepackage{caption,subcaption}
+\usepackage[compact]{titlesec}
+\usepackage{listings,xcolor} % code appendix
+\usepackage[numbers,super]{natbib}
+\usepackage{hyperref}
+\usepackage{setspace}
+\singlespacing
+\captionsetup{font=small}
+\setlength{\textfloatsep}{5pt plus 1pt minus 1pt}
+\setlength{\intextsep}{5pt plus 1pt minus 1pt}
+\setlength{\abovecaptionskip}{2pt}
+\setlength{\belowcaptionskip}{1pt}
+\setlength{\parskip}{2pt}
+\setlength{\parindent}{0pt}
+\AtBeginDocument{\setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}}
+\lstset{basicstyle=\ttfamily\footnotesize, breaklines=true,
+  numbers=left, numberstyle=\tiny, frame=single,
+  showstringspaces=false, keepspaces=true, columns=flexible,
+  keywordstyle=\color{blue}, commentstyle=\color{gray},
+  stringstyle=\color{green!40!black}}
+
+\begin{document}
+
+% ---------- Cover page ----------
+\begin{titlepage}
+  \centering
+  {\Large CHEN44211 Process Fluid Dynamics\par}
+  \vspace{1em}
+  {\large Coursework\par}
+  \vspace{3em}
+  Orihah Marshall\par
+  Student ID: 10816272\par
+  \vspace{2em}
+  Dr C. Avendaño\par
+  Department of Chemical Engineering, The University of Manchester\par
+  \vfill
+  December 2026
+\end{titlepage}
+
+
+% ---------- Problem 1 (max 2 pages) ----------
+\section{Compressible flow with friction}
+
+\subsection{Mathematical model and numerical method}
+We model steady, 1D, cross-section-averaged adiabatic flow of air (no shaft work) in a horizontal pipe ($D = \SI{0.050}{\metre}$), treating air as a calorically perfect ideal gas ($R = \SI{287}{\joule\per\kilogram\per\kelvin}$, $k = 1.4$, $c_p = \SI{1004.5}{\joule\per\kilogram\per\kelvin}$) with constant Darcy--Weisbach friction factor $f_D = 0.020$. Combining mass, momentum, energy, and ideal-gas balances gives a single ODE\cite{fox2020} for $M^2$:
+\begin{equation}
+  \frac{\mathrm{d}M^2}{\mathrm{d}x} = \frac{f_D}{D}\,\frac{k M^4 \left(1 + \frac{k-1}{2} M^2\right)}{1 - M^2},
+  \label{eq:fanno_ode}
+\end{equation}
+where $M = V/\sqrt{kRT}$. With constant area and no heat transfer, mass flux $G = \dot{m}/A$ and stagnation temperature $T_0 = T[1 + \frac{k-1}{2}M^2]$ stay constant (stagnation pressure $p_0$ drops from friction). Only $M^2$ is integrated numerically, and $T$, $V$, $\rho$, and $p$ are then calculated directly from $G$, $T_0$, and the ideal-gas law. This keeps mass and energy conserved instead of letting numerical error accumulate across five separate ODEs.
+
+For the base inlet ($p_1 = \SI{500}{\kilo\pascal}$, $T_1 = \SI{300}{\kelvin}$, $\dot{m} = \SI{0.20}{\kilogram\per\second}$), $\rho_1 = \SI{5.807}{\kilogram\per\cubic\metre}$, $V_1 = \SI{17.54}{\metre\per\second}$, $c_1 = \SI{347.2}{\metre\per\second}$, $M_1 = 0.05052$ (subsonic), $G = \SI{101.9}{\kilogram\per\square\metre\per\second}$, and $T_0 = \SI{300.15}{\kelvin}$. Because $\mathrm{d}M^2/\mathrm{d}x > 0$ spans 9--10 orders of magnitude and diverges as $M \to 1$, Equation~\eqref{eq:fanno_ode} is integrated using SciPy's adaptive \texttt{RK45} solver (\texttt{solve\_ivp}) with a terminal root-finding event at $M^2 = 0.9999$ to stop just before $M = 1$. Tolerances were set to $\mathrm{rtol} = 10^{-9}$ and $\mathrm{atol} = 10^{-12}$ so accuracy is maintained from the small inlet value ($M_1^2 = 2.55 \times 10^{-3}$) up to choking.
+
+\subsection{Property variation and maximum pipe length}
+Figure~\ref{fig:p1b_profiles} shows the profiles up to $L_{\max} = \SI{685.45}{\metre}$. Properties change slowly over most of the pipe before rapid expansion near the exit accelerates the air to $M = 1$, where $p^* = \SI{23.07}{\kilo\pascal}$, $T^* = \SI{250.13}{\kelvin}$, $\rho^* = \SI{0.321}{\kilogram\per\cubic\metre}$, $V^* = \SI{317.0}{\metre\per\second}$, and $\Delta s = \SI{700.3}{\joule\per\kilogram\per\kelvin}$.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.68\textwidth]{figures/p1b_profiles.png}
+  \caption{Axial profiles of (a)~$p$, (b)~$T$, (c)~$\rho$, (d)~$V$, (e)~$M$, and (f)~$s - s_1$ ($\dot{m} = \SI{0.20}{\kilogram\per\second}$); dashed line: $L_{\max} = \SI{685.45}{\metre}$.}
+  \label{fig:p1b_profiles}
+\end{figure}
+
+A maximum length exists because adiabatic friction is irreversible ($\mathrm{d}s > 0$ by the second law). Friction drops $p$ faster than $T$, so $\rho = p/(RT)$ falls, $V = \dot{m}/(\rho A)$ rises, and $M$ approaches the entropy maximum at $M = 1$. Crossing $M = 1$ would require $\mathrm{d}s < 0$, which is impossible. Using a pipe longer than $L_{\max}$ sends pressure waves upstream and lowers $\dot{m}$ and $M_1$ until the exit chokes at $M = 1$ again.
+
+\subsection{Verification against Fanno theory}
+Integrating Equation~\eqref{eq:fanno_ode} analytically from $M_1$ to $M = 1$ gives the Fanno choking relation \cite{fox2020}:
+\begin{equation}
+  \frac{f_D L_{\max}}{D} = \frac{1 - M_1^2}{k M_1^2} + \frac{k + 1}{2k}\ln\!\left[\frac{(k + 1) M_1^2}{2\left(1 + \frac{k - 1}{2} M_1^2\right)}\right].
+  \label{eq:fanno_lmax}
+\end{equation}
+Since the momentum balance uses the Darcy friction factor ($f_D = 0.020$, $f_D = 4 f_F$), the left-hand side of Equation~\eqref{eq:fanno_lmax} is $f_D L_{\max}/D$ rather than $4 f_F L_{\max}/D$, so mixing conventions causes a $4\times$ length error. At $M_1 = 0.05052$, Equation~\eqref{eq:fanno_lmax} gives $f_D L_{\max}/D = 274.18$ and $L_{\max} = \SI{685.452672}{\metre}$, matching \texttt{RK45} to $6.8 \times 10^{-9}\%$. Tightening $\mathrm{rtol}$ ($10^{-6}$ to $10^{-9}$) shifts $L_{\max}$ by $2.81 \times 10^{-7}$, and tightening $M^2 = 0.9999$ to $0.99999$ shifts it by $1.07 \times 10^{-11}$.
+
+\subsection{Effect of mass flow rate}
+With $p_1$, $T_1$, and $D$ fixed, $\rho_1$ and $c_1$ are constant, so $M_1 \propto \dot{m}$ and the inlet chokes at $\dot{m}_{\text{sonic}} = \rho_1 A c_1 = \SI{3.959}{\kilogram\per\second}$. Sweeping $\dot{m}$ from \SI{0.08}{\kilogram\per\second} to $0.95\,\dot{m}_{\text{sonic}}$ (Figure~\ref{fig:p1d_lmax}, Table~\ref{tab:p1_sweep}) shows $L_{\max}$ dropping over five orders of magnitude (\SI{2781.4}{\metre} at \SI{0.10}{\kilogram\per\second} to \SI{0.29}{\metre} at \SI{3.00}{\kilogram\per\second}). Because frictional gradient scales as $f_D \dot{m}^2/(2 D \rho A^2)$, the leading $1/(k M_1^2)$ term of Equation~\eqref{eq:fanno_lmax} gives $L_{\max} \propto 1/M_1^2 \propto 1/\dot{m}^2$ at low $M_1$ (doubling $\dot{m}$ from $0.10$ to \SI{0.20}{\kilogram\per\second} cuts $L_{\max}$ by $4.06\times$). A higher mass flow rate enters closer to $M = 1$ and produces a steeper frictional pressure drop, so the pipe chokes in a shorter distance.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.47\textwidth}
+    \centering
+    \includegraphics[height=3.8cm,keepaspectratio]{figures/p1d_lmax.png}
+    \caption{$L_{\max}$ vs.\ $\dot{m}$ and $M_1$.}
+    \label{fig:p1d_lmax}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.47\textwidth}
+    \centering
+    \includegraphics[height=3.8cm,keepaspectratio]{figures/p1e_constant_density.png}
+    \caption{Fanno vs.\ constant-density $p(x)$ and $\varepsilon(x)$.}
+    \label{fig:p1e_density}
+  \end{subfigure}
+  \caption{(a)~Choking length $L_{\max}(\dot{m})$ and (b)~constant-density error $\varepsilon(x)$ for $\dot{m} = \SI{0.20}{\kilogram\per\second}$ ($x_5 = \SI{123.1}{\metre}$).}
+  \label{fig:p1_de}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Effect of $\dot{m}$ on $M_1$, $L_{\max}$, inlet constant-density error $\varepsilon(0^+)$, and $5\%$-error distance $x_5$ with $\Delta p(x_5)/p_1$.}
+  \label{tab:p1_sweep}
+  \footnotesize
+  \renewcommand{\arraystretch}{0.92}
+  \begin{tabular}{@{}S[table-format=1.2] S[table-format=1.4] S[table-format=4.2] S[table-format=2.2] S[table-format=3.1] S[table-format=1.2]@{}}
+    \toprule
+    {$\dot{m}$ (\si{\kilogram\per\second})} & {$M_1$ (--)} & {$L_{\max}$ (\si{\metre})} & {$\varepsilon(0^+)$ (\%)} & {$x_5$ (\si{\metre})} & {$\Delta p(x_5)/p_1$ (\%)} \\
+    \midrule
+    0.10 & 0.0253 & 2781.41 &  0.09 & 521.9 & 9.81 \\
+    0.20 & 0.0505 &  685.45 &  0.36 & 123.1 & 9.26 \\
+    0.50 & 0.1263 &  101.67 &  2.22 &  11.6 & 5.47 \\
+    1.00 & 0.2526 &   20.67 &  8.71 &   0.0 & 0.00 \\
+    2.00 & 0.5052 &    2.57 & 32.42 &   0.0 & 0.00 \\
+    3.00 & 0.7578 &    0.29 & 65.38 &   0.0 & 0.00 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Constant-density approximation}
+Keeping $\rho = \rho_1$ fixes $V = V_1$, so $\Delta p_{\mathrm{inc}}(x) = f_D (x/D)(\rho_1 V_1^2/2)$. Against $\Delta p_{\mathrm{Fanno}}(x) = p_1 - p(x)$, the relative error is $\varepsilon(x) = 100\,|\Delta p_{\mathrm{inc}} - \Delta p_{\mathrm{Fanno}}| / \Delta p_{\mathrm{Fanno}}$. We use $\varepsilon = 5\%$ as significant, matching the $\pm 5\text{--}10\%$ uncertainty of Moody/Colebrook friction correlations \cite{fox2020}. In Figure~\ref{fig:p1e_density}, the error starts at $0.36\%$ and passes $5\%$ at $x_5 = \SI{123.1}{\metre}$ ($18.0\%$ of $L_{\max}$, $\Delta p/p_1 = 9.26\%$). By $L_{\max}$, it reaches $48.65\%$ ($p_{\mathrm{inc}} = \SI{255.1}{\kilo\pascal}$ vs.\ $p^* = \SI{23.07}{\kilo\pascal}$) and misses choking. Table~\ref{tab:p1_sweep} shows that even at low $M_1$, a $\sim 10\%$ pressure drop lowers density enough to push friction past $5\%$. At higher flow rates, acceleration gives an inlet error $\varepsilon_1 = 100\,k M_1^2/[1 + (k-1)M_1^2] \ge 5\%$ once $M_1 \ge 0.190$ ($\dot{m} \ge \SI{0.754}{\kilogram\per\second}$). Constant density is only reasonable when $M_1 \lesssim 0.1$ and $\Delta p/p_1 \lesssim 10\%$, so $M < 0.3$ alone is not enough in long pipes.
+
+\subsection{Assumptions and conclusions}
+The \texttt{RK45} model gives $L_{\max} = \SI{685.45}{\metre}$ (matching analytical Fanno theory to $6.8 \times 10^{-9}\%$) and shows that $L_{\max}$ falls roughly as $\dot{m}^{-2}$ at low $M_1$. The constant-density approximation stays within $5\%$ only for $M_1 \lesssim 0.1$ and $\Delta p/p_1 \lesssim 10\%$. For the base case, $\mathrm{Re} = 4\dot{m}/(\pi D \mu) \approx 2.8 \times 10^5$ (turbulent across $300\text{--}\SI{250}{\kelvin}$), so a constant $f_D$ is reasonable in a rough pipe alongside ideal-gas behaviour at \SI{5}{\bar}. However, assuming no heat transfer over \SI{685}{\metre} is unrealistic for uninsulated pipes, and 1D fully developed flow breaks down at high $\dot{m}$ ($L_{\max}/D = 5.8$ at \SI{3.00}{\kilogram\per\second}).
+\newpage
+% ---------- Problem 2 (max 2 pages) ----------
+\section{Motion of a particle through a fluid}
+
+\subsection{Drag coefficient model, Transient settling and Steady-state verification}
+The file \texttt{sphere\_drag\_reference\_data.csv} (81 points, $10^{-2} \le Re \le 10^5$) provides smooth-sphere \emph{reference correlation data} sampled from Morrison's correlation \cite{morrison2016}, not raw experimental measurements. Over this range, $C_D$ spans four orders of magnitude across Stokes flow ($Re \lesssim 1$, $C_D \approx 24/Re$), the intermediate regime ($1 \lesssim Re \lesssim 10^3$), and the Newton plateau ($10^3 \lesssim Re \lesssim 10^5$).
+
+A single smooth equation was preferred over piecewise models, whose abrupt slope changes at regime boundaries can affect adaptive ODE solvers. Four candidate models were fitted with \texttt{curve\_fit} in $\log_{10} C_D$ space (with positive parameters) to weight relative errors evenly across all orders of magnitude: extended Schiller--Naumann, 4- and 5-parameter Haider--Levenspiel \cite{haider1989}, and a 4-parameter Cheng/Brown--Lawler-type model (CBL4) \cite{brown2003,cheng2009}:
+\begin{equation}
+  C_D(Re) = \frac{24}{Re}\left(1 + a\,Re\right)^b + \frac{c}{1 + d/Re},
+  \qquad
+  \phi(Re) \equiv \frac{Re\,C_D(Re)}{24} = \left(1 + a\,Re\right)^b + \frac{c\,Re^2}{24\,(Re + d)}.
+  \label{eq:p2_cbl4}
+\end{equation}
+Out of the four candidates, CBL4 gave the lowest MAPE, Max~APE, and $\log_{10}$~RMSE (Table~\ref{tab:p2_models}, Figure~\ref{fig:p2a}), with fitted constants $a = 0.1265 \pm 0.0058$, $b = 0.5689 \pm 0.0096$, $c = 0.3510 \pm 0.0051$, and $d = 2968 \pm 330$. As $Re \to 0$, $\phi(Re)$ approaches $1$, so Equation~\eqref{eq:p2_cbl4} naturally recovers Stokes' law ($C_D \sim 24/Re$). For example, $Re\,C_D/24$ is $1.000719$ at $Re = 10^{-2}$ and $1.000000$ at $Re = 10^{-6}$. Because the reference data stop at $Re = 10^5$, CBL4 is only used up to that limit.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Accuracy of candidate drag models fitted in $\log_{10} C_D$ space over $10^{-2} \le Re \le 10^5$ (81 points).}
+  \label{tab:p2_models}
+  \footnotesize
+  \renewcommand{\arraystretch}{0.86}
+  \begin{tabular}{@{}l S[table-format=1.3] S[table-format=2.3] c S[table-format=1.5] S[table-format=1.6]@{}}
+    \toprule
+    Model (parameters) & {MAPE (\%)} & {Max APE (\%)} & {$Re$ at Max APE} & {$\log_{10}$ RMSE} & {$R^2_{\log}$} \\
+    \midrule
+    Extended SN (3p)   & 5.555 & 12.640 & $1.0\times 10^5$ & 0.02774 & 0.999461 \\
+    HL4 (4p)           & 3.002 &  8.636 & $1.9$            & 0.01621 & 0.999816 \\
+    HL5 (5p)           & 2.880 &  8.875 & $1.9$            & 0.01607 & 0.999819 \\
+    \textbf{CBL4 (4p)} & 2.364 &  7.543 & $1.0\times 10^5$ & 0.01246 & 0.999891 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.34\textwidth}
+    \centering
+    \includegraphics[height=3.4cm,keepaspectratio]{figures/p2a_drag_fit.png}
+    \caption{CBL4 drag fit and $\phi(Re)$.}
+    \label{fig:p2a_drag}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.64\textwidth}
+    \centering
+    \includegraphics[height=3.4cm,keepaspectratio]{figures/p2a_residuals_parity.png}
+    \caption{Relative residuals (left) and CBL4 parity plot (right).}
+    \label{fig:p2a_res}
+  \end{subfigure}
+  \caption{Validation of the CBL4 drag model against Morrison's reference data over $10^{-2} \le Re \le 10^5$.}
+  \label{fig:p2a}
+\end{figure}
+
+For the settling simulation, a soda-lime glass sphere of diameter $d_p = \SI{2.0}{\milli\metre}$ and density $\rho_p = \SI{2500}{\kilogram\per\cubic\metre}$ \cite{cospheric_glass} is released from rest in still water at \SI{20.01}{\celsius} and \SI{0.10132}{\mega\pascal}. Water properties from NIST \cite{nist_webbook,wagner2002,huber2009} are $\rho_f = \SI{998.21}{\kilogram\per\cubic\metre}$ and $\mu = \SI{1.0014e-3}{\pascal\second}$, with $g = \SI{9.81}{\metre\per\second\squared}$, which puts the sphere into the intermediate drag regime while staying below $Re = 10^5$. Substituting $m_p = \rho_p\pi d_p^3/6$, $A_p = \pi d_p^2/4$, and $C_D = 24\,\phi(Re)/Re$ into the force balance avoids dividing by zero at $V = 0$,
+\begin{equation}
+  \frac{\mathrm{d}V}{\mathrm{d}t} = g' - \frac{V}{\tau_p}\,\phi\!\big(Re(V)\big),
+  \quad
+  g' = \left(1 - \frac{\rho_f}{\rho_p}\right)g,
+  \quad
+  \tau_p = \frac{\rho_p d_p^2}{18\mu},
+  \quad
+  Re(V) = \frac{\rho_f |V| d_p}{\mu},
+  \quad V(0) = 0,
+  \label{eq:p2_ode}
+\end{equation}
+allowing us to describe the deviation from Stokes law by rearranging for the dimensionless Stokes drag correction factor $\phi(Re)$. Integrating to $t = \SI{0.50}{\second}$ with \texttt{solve\_ivp} (\texttt{RK45}, $\mathrm{rtol}=10^{-9}$, $\mathrm{atol}=10^{-12}$) recalculates $Re(V)$ and $\phi(Re)$ at every step so $C_D$ updates smoothly as the sphere accelerates. Figure~\ref{fig:p2b_trans} reaches $V_{t,\mathrm{ODE}} = \SI{0.2671}{\metre\per\second}$, $Re_t = 532.43$, and $C_D(Re_t) = 0.5518$.
+
+At terminal velocity, $\mathrm{d}V/\mathrm{d}t = 0$ (net weight balances drag), so Equation~\eqref{eq:p2_ode} becomes $g' - (V/\tau_p)\,\phi(Re(V)) = 0$. Because $\phi(Re)$ is nonlinear in $V$, we cannot rearrange for $V$ directly and solve it with \texttt{brentq} (tolerance $10^{-12}$). Real drag is never smaller than Stokes drag ($\phi \ge 1$), so $V_t$ must lie in the safe search range $[0, V_{t,\mathrm{Stokes}}]$. This gives $V_{t,\mathrm{SS}} = \SI{0.26706715}{\metre\per\second}$ against $V_{t,\mathrm{ODE}} = \SI{0.26706714}{\metre\per\second}$, an absolute difference of \SI{3.72e-9}{\metre\per\second} and relative difference $\delta_{V_t} = 100\,|V_{t,\mathrm{ODE}} - V_{t,\mathrm{SS}}|/V_{t,\mathrm{SS}} = \SI{1.39e-6}{\percent}$. Thus \texttt{RK45} reached steady state by $t = \SI{0.50}{\second}$.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.34\textwidth}
+    \centering
+    \includegraphics[height=3.4cm,keepaspectratio]{figures/p2b_transient.png}
+    \caption{Base-case $V(t)$ and $Re(t)$.}
+    \label{fig:p2b_trans}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.64\textwidth}
+    \centering
+    \includegraphics[height=3.4cm,keepaspectratio]{figures/p2d_stokes_validity.png}
+    \caption{CBL4 vs.\ Stokes $V_t(d_p)$ (left) and $\epsilon_{V_t}(Re_t)$ (right).}
+    \label{fig:p2d_stokes}
+  \end{subfigure}
+  \caption{(a)~Transient settling of a \SI{2.0}{\milli\metre} glass sphere in water at \SI{20.01}{\celsius}; (b)~comparison with Stokes' law.}
+  \label{fig:p2_bd}
+\end{figure}
+
+\subsection{Validity of Stokes' law, and the effect of diameter and density ratio}
+Stokes' law ($\phi = 1$) gives $V_{t,\mathrm{Stokes}} = g'\tau_p = (\rho_p - \rho_f) g d_p^2 / (18\mu)$. For the \SI{2.0}{\milli\metre} sphere, $V_{t,\mathrm{Stokes}} = \SI{3.2693}{\metre\per\second}$ overpredicts $V_t$ by $\epsilon_{V_t} = 100\,|V_{t,\mathrm{Stokes}} - V_{t,\mathrm{model}}|/V_{t,\mathrm{model}} = \SI{1124.2}{\percent}$ because inertial drag is omitted. Sweeping $d_p$ upward from \SI{10}{\micro\metre} ($Re_t \le 10^5$, Figure~\ref{fig:p2d_stokes}) gives $\epsilon_{V_t} = 1\%$ at $Re_t = 0.140$ ($d_p = \SI{55.7}{\micro\metre}$), $5\%$ at $Re_t = 0.708$ ($d_p = \SI{97.0}{\micro\metre}$), and $10\%$ at $Re_t = 1.442$ ($d_p = \SI{124.9}{\micro\metre}$). Using $5\%$ as a practical tolerance (as in Section~1), Stokes' law is valid only for $Re_t \lesssim 0.7$ ($d_p \lesssim \SI{97}{\micro\metre}$ for glass in water).
+
+The approach time $t_{99}$ is defined as the time to reach $99\%$ of terminal velocity ($V(t_{99}) = 0.99\,V_t$), found using a stopping event in \texttt{solve\_ivp}. Figure~\ref{fig:p2e_param} sweeps $d_p$ from \SI{0.05}{\milli\metre} to \SI{10}{\milli\metre} at density ratios of $1.2, 2.5, 5.0$, and $8.0$, and sweeps $\rho_p/\rho_f$ from $1.05$ to $12$ for diameters of $0.1, 0.5, 2.0$, and \SI{5.0}{\milli\metre}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.48\textwidth]{figures/p2e_parametric.png}
+  \caption{Effect of $d_p$ (left, log--log) and $\rho_p/\rho_f$ (right, linear) on $V_t$ (top) and $t_{99}$ (bottom) in water at \SI{20.01}{\celsius}.}
+  \label{fig:p2e_param}
+\end{figure}
+
+Larger spheres have both higher $V_t$ and longer $t_{99}$, because their net downward weight and inertia both grow with volume ($\propto d_p^3$). When $d_p$ is small, viscous drag ($\propto d_p V$) gives steep $d_p^2$ growth, whereas at larger $d_p$ inertial drag ($\propto d_p^2 V^2$) limits $V_t$ to $d_p^{1/2}$ and slows acceleration earlier so the log--log slopes flatten out. Increasing $\rho_p/\rho_f$ makes gravity stronger compared to buoyancy, so $V_t$ climbs steadily from near zero at $\rho_p/\rho_f \approx 1$. For $d_p = \SI{0.1}{\milli\metre}$, $t_{99}$ rises nearly linearly with $\rho_p/\rho_f$ because of higher inertia. For larger spheres ($0.5\text{--}\SI{5.0}{\milli\metre}$), $t_{99}$ starts high near $\rho_p/\rho_f = 1.05$ where the net downward force is very small, drops to a minimum around $\rho_p/\rho_f \approx 2$, and then rises again with inertia, which also makes the $\rho_p/\rho_f = 1.2$ curve in the bottom-left plot cross above $2.5$ and $5.0$ at large $d_p$.
+
+\subsection{Conclusions}
+CBL4 fits Morrison's smooth-sphere drag curve well across $10^{-2} \le Re \le 10^5$ (MAPE $2.364\%$) and recovers Stokes' law at low $Re$, while the \texttt{RK45} transient solution agrees with the steady-state force balance to \SI{1.39e-6}{\percent}. Taking $5\%$ as the error limit, Stokes' law is only accurate up to $Re_t \le 0.708$ (about \SI{97.0}{\micro\metre} for glass spheres in water). These calculations assume a single smooth sphere falling in a large tank of still Newtonian fluid, ignoring wall effects and any interaction with nearby particles.
+\newpage
+
+% ---------- Problem 3 (max 2 pages) ----------
+\section{Flow of a non-Newtonian fluid through a pipe}
+
+\subsection{Rheological characterisation, Shear-rate and velocity profiles}
+Experimental viscosity data for an aqueous xanthan gum solution (\SI{1}{\gram\per\litre} xanthan gum, \SI{0}{\mole\per\litre} NaCl, folder \texttt{NaCl\_0\_XG}) were taken from Mrokowska and Krzto\'n-Maziopa \cite{mrokowska2022}. Across 357 points from $\dot{\gamma} = \SI{0.0101}{\per\second}$ to \SI{1000}{\per\second}, apparent viscosity drops from \SI{1.04}{\pascal\second} to \SI{0.0056}{\pascal\second}. This steep drop shows strong shear-thinning behaviour.
+
+The power-law and Carreau models were fitted to the data:
+\begin{equation}
+  \mu(\dot{\gamma}) = K\,\dot{\gamma}^{n-1},
+  \qquad
+  \mu(\dot{\gamma}) = \mu_\infty + (\mu_0 - \mu_\infty)\left[1 + (\lambda\dot{\gamma})^2\right]^{(n-1)/2}.
+  \label{eq:p3_models}
+\end{equation}
+Both models were fitted in $\log_{10}\mu$ space with \texttt{curve\_fit} (restricting parameters to positive values with $0 < n < 1$ and $\mu_0 \ge \mu_\infty$) so relative errors are weighted equally across all orders of magnitude of $\mu$. This gave $K = 0.17678\,\mathrm{Pa\,s}^{n}$ and $n = 0.49348$ for power-law, and $\mu_0 = \SI{0.865}{\pascal\second}$, $\mu_\infty = \SI{0.001533}{\pascal\second}$, $\lambda = \SI{10.477}{\second}$, and $n = 0.40748$ for Carreau.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Accuracy of the power-law and Carreau fits in $\log_{10}\mu$ space (357 points, $0.0101 \le \dot{\gamma} \le \SI{1000}{\per\second}$).}
+  \label{tab:p3_fit}
+  \footnotesize
+  \renewcommand{\arraystretch}{0.86}
+  \begin{tabular}{@{}l S[table-format=2.3] S[table-format=2.3] S[table-format=1.5] S[table-format=1.6]@{}}
+    \toprule
+    Model & {MAPE (\%)} & {Max APE (\%)} & {$\log_{10}$ RMSE} & {$R^2_{\log}$} \\
+    \midrule
+    Power-law & 16.496 & 78.259 & 0.08527 & 0.986625 \\
+    Carreau   &  3.627 & 17.100 & 0.02142 & 0.999156 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.64\textwidth]{figures/p3a_rheology_fit.png}
+  \caption{Power-law and Carreau fits against experimental data \cite{mrokowska2022} (left) and relative errors across $\dot{\gamma}$ (right).}
+  \label{fig:p3a}
+\end{figure}
+
+Carreau fits the data much better than power-law (Table~\ref{tab:p3_fit}, Figure~\ref{fig:p3a}). It reduces MAPE from $16.496\%$ to $3.627\%$ and Max~APE from $78.259\%$ to $17.100\%$. On log--log axes, power-law stays a straight line: as $\dot{\gamma} \to 0$ it predicts infinite viscosity (causing large errors where the data start to flatten), and as $\dot{\gamma} \to \infty$ its viscosity drops toward zero, below pure water. Carreau levels off to constant viscosity limits at both ends ($\mu_0 = \SI{0.865}{\pascal\second}$ and $\mu_\infty = \SI{0.001533}{\pascal\second}$). Since $\mu_\infty$ sits just above water's viscosity (\SI{1.0014e-3}{\pascal\second}, Section~2), it is physically sensible for a dilute water solution.
+
+For steady, incompressible, fully developed laminar pipe flow ($R = \SI{5.0e-3}{\metre}$, $L = \SI{1.0}{\metre}$, $\Delta p = \SI{50}{\kilo\pascal}$, $\mathrm{d}p/\mathrm{d}z = -\Delta p/L$), the momentum balance and viscosity model give
+\begin{equation}
+  \tau(r) = \frac{\Delta p}{2L}\,r,
+  \qquad
+  \mu(\dot{\gamma})\,\dot{\gamma} = \tau(r),
+  \qquad
+  V(r) = \int_r^R \dot{\gamma}(r')\,\mathrm{d}r'.
+  \label{eq:p3_pipe}
+\end{equation}
+Equations~\eqref{eq:p3_pipe} were solved on $N = 1001$ evenly spaced radial points from $r = 0$ to $R$. Shear stress increases linearly from \SI{0}{\pascal} at the centre to $\tau_w = \SI{125}{\pascal}$ at the wall for both models. Power-law gives $\dot{\gamma}(r) = (\tau/K)^{1/n}$ directly, whereas for Carreau we used \texttt{brentq} (tolerance $10^{-12}$, search range $[0, \tau/\mu_\infty]$) at each radius. At the centreline, $\dot{\gamma}(0) = 0$ satisfies symmetry ($\mathrm{d}V/\mathrm{d}r|_{r=0} = 0$), and integrating inward from the wall with \texttt{cumulative\_trapezoid} satisfies no-slip ($V(R) = 0$). As a check, the numerical power-law velocity matches the exact analytical profile to $5.11 \times 10^{-5}\%$. Running Carreau with $N = 501$, $1001$, and $2001$ points gave practically the same centreline velocity (\SI{159.6}{\metre\per\second}) and flow rate ($Q = \SI{6.520450e-3}{\cubic\metre\per\second}$).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.48\textwidth]{figures/p3b_pipe_profiles.png}
+  \caption{Base-case radial profiles of $\tau(r)$, $\dot{\gamma}(r)$, $\mu(r)$, and $V(r)$ ($R = \SI{5.0e-3}{\metre}$, $L = \SI{1.0}{\metre}$, $\Delta p = \SI{50}{\kilo\pascal}$).}
+  \label{fig:p3b}
+\end{figure}
+
+In Figure~\ref{fig:p3b}, $\tau(r)$ is the same for both models, but high stress across most of the pipe gives very different profiles. At $r = 0$, Carreau stays at \SI{0.865}{\pascal\second} while power-law goes to infinity. Away from the centre, Carreau viscosity quickly flattens near $\mu_\infty$, so its shear rate rises almost linearly to $\dot{\gamma}_w = \SI{68460.6}{\per\second}$ and its velocity profile is nearly parabolic ($V_{\max} = \SI{159.6}{\metre\per\second}$). Without a lower viscosity limit, power-law viscosity drops well below \SI{1e-3}{\pascal\second} near the wall. This pushes $\dot{\gamma}_w$ to \SI{594602.3}{\per\second} and centreline speed close to \SI{1000}{\metre\per\second} with a flatter core.
+
+\subsection{Volumetric flow rate, and Pressure drop--flow rate relationship}
+Integrating $Q = 2\pi \int_0^R V(r)r\,\mathrm{d}r$ with Simpson's rule gives $Q = \SI{4.645448e-2}{\cubic\metre\per\second}$ (\SI{2787.269}{\litre\per\minute}) for the power-law model and $Q = \SI{6.520450e-3}{\cubic\metre\per\second}$ (\SI{391.227}{\litre\per\minute}) for Carreau, where the power-law integral agrees with its exact formula to $2.88 \times 10^{-5}\%$.
+
+This means power-law predicts a flow rate $+612.44\%$ higher than Carreau (over seven times larger). Both wall shear rates (\SI{68460.6}{\per\second} and \SI{594602.3}{\per\second}) are well past the \SI{1000}{\per\second} data limit in Figure~\ref{fig:p3a}. In this region, power-law keeps dropping below water's viscosity while Carreau stays near $\mu_\infty$, which strongly affects $Q$ since most of the pipe area lies near the wall.
+
+Figure~\ref{fig:p3d} shows $\Delta p$ swept across 40 values from \SI{5}{\kilo\pascal} to \SI{100}{\kilo\pascal}, along with the percentage difference $|\varepsilon_Q| = 100\,|Q_{\mathrm{PL}} - Q_{\mathrm{Carreau}}|/Q_{\mathrm{Carreau}}$. Even at \SI{5}{\kilo\pascal}, Carreau already reaches a wall shear rate of \SI{4030}{\per\second}. Since the fluid near the wall is already close to $\mu_\infty$, the Carreau flow rate rises almost linearly with $\Delta p$ like a constant-viscosity liquid. In contrast, the power-law flow rate scales as $\Delta p^{1/n}$ (with $1/n > 2$), so it curves steeply upward as higher pressure drops keep lowering its viscosity.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.64\textwidth]{figures/p3d_q_vs_dp.png}
+  \caption{Volumetric flow rate $Q(\Delta p)$ (left) and percentage model difference with Carreau $\dot{\gamma}_w$ on the top axis (right).}
+  \label{fig:p3d}
+\end{figure}
+
+The gap between the models keeps growing with $\Delta p$, peaking at $1253.52\%$ at \SI{100.0}{\kilo\pascal} (Carreau $\dot{\gamma}_w = \SI{145305.8}{\per\second}$). Model choice therefore matters most at high pressure drops.
+
+\subsection{Conclusions}
+The Carreau model fits the xanthan gum data much better than power-law (MAPE $3.627\%$ vs.\ $16.496\%$) because it levels off at both low and high shear rates, whereas power-law overpredicts $Q$ by $+612.44\%$ at \SI{50}{\kilo\pascal} and up to $1253.52\%$ at \SI{100}{\kilo\pascal}. One clear limitation is that wall shear rates across the sweep exceed the \SI{1000}{\per\second} experimental data, so higher-shear data would be needed to confirm $\mu_\infty$. The predicted velocities are also very high, so real flow at \SI{50}{\kilo\pascal} would likely be turbulent rather than laminar.
+\newpage
+
+% ---------- References ----------
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+% ---------- Appendix ----------
+\newpage
+\appendix
+\section{Computer codes}
+\subsection{Problem 1}
+\lstinputlisting[language=Python]{code/P1_fanno.py}
+\newpage
+\subsection{Problem 2}
+\lstinputlisting[language=Python]{code/P2_sphere_settling.py}
+\newpage
+\subsection{Problem 3}
+\lstinputlisting[language=Python]{code/P3_xanthan_rheology.py}
+
+\end{document}

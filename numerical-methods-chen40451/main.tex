@@ -1,0 +1,243 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{textcomp}
+\usepackage{graphicx}
+
+% coefficient written as a cent sign in the notebook
+\newcommand{\Cc}{\text{\textcent}}
+
+\title{CHEN40451 - Orihah \& Patrick}
+\author{Orihah Marshall \and Patrick}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\section{T1: Mathematical Formulation and Numerical Implementation}
+
+\subsection{Non-dimensionalisation}
+
+Governing equation:
+\begin{equation}
+\frac{\partial C}{\partial t} + u(y)\frac{\partial C}{\partial x}
+= D\left(\frac{\partial^2 C}{\partial x^2} + \frac{\partial^2 C}{\partial y^2}\right)
+\end{equation}
+
+\begin{equation}
+u(y) = \frac{3}{2}\,\bar{u}\left[1 - 4\left(\frac{y}{W}\right)^2\right]
+\end{equation}
+
+Characteristic scales:
+\begin{equation}
+x = W x^*, \qquad y = W y^*, \qquad t = \frac{W^2}{D}\,t^*, \qquad u = \frac{D}{W}\,u^*, \qquad C = C_{\mathrm{ref}}\,C^*
+\end{equation}
+
+Substitutions:
+\begin{align}
+\frac{\partial C}{\partial t} &= \frac{C_{\mathrm{ref}}\,D}{W^2}\,\frac{\partial C^*}{\partial t^*} \\
+\frac{\partial C}{\partial x} &= \frac{C_{\mathrm{ref}}}{W}\,\frac{\partial C^*}{\partial x^*} \\
+\frac{\partial^2 C}{\partial x^2} &= \frac{C_{\mathrm{ref}}}{W^2}\,\frac{\partial^2 C^*}{\partial x^{*2}}, \qquad
+\frac{\partial^2 C}{\partial y^2} = \frac{C_{\mathrm{ref}}}{W^2}\,\frac{\partial^2 C^*}{\partial y^{*2}}
+\end{align}
+
+\begin{equation}
+\frac{C_{\mathrm{ref}}D}{W^2}\frac{\partial C^*}{\partial t^*}
++ \left(\frac{D}{W}u^*\right)\frac{C_{\mathrm{ref}}}{W}\frac{\partial C^*}{\partial x^*}
+= \frac{D\,C_{\mathrm{ref}}}{W^2}\left(\frac{\partial^2 C^*}{\partial x^{*2}} + \frac{\partial^2 C^*}{\partial y^{*2}}\right)
+\end{equation}
+
+Dimensionless velocity profile:
+\begin{equation}
+u^*(y^*) = \frac{3}{2}\,\frac{\bar{u}W}{D}\left[1 - 4y^{*2}\right] = \frac{3}{2}\,Pe\left[1 - 4y^{*2}\right],
+\qquad Pe = \frac{\bar{u}W}{D}
+\end{equation}
+
+Dimensionless governing equation:
+\begin{equation}
+\boxed{\frac{\partial C^*}{\partial t^*} + \frac{3}{2}Pe\left[1 - 4y^{*2}\right]\frac{\partial C^*}{\partial x^*}
+= \frac{\partial^2 C^*}{\partial x^{*2}} + \frac{\partial^2 C^*}{\partial y^{*2}}}
+\end{equation}
+
+\subsection{Domain, boundary and initial conditions}
+
+Domain ($L = 5W$, walls at $y = \pm W/2$):
+\begin{equation}
+0 \le x \le 5W \;\Rightarrow\; 0 \le x^* \le 5, \qquad
+-\tfrac{W}{2} \le y \le \tfrac{W}{2} \;\Rightarrow\; -\tfrac{1}{2} \le y^* \le \tfrac{1}{2}
+\end{equation}
+
+Lower and upper walls:
+\begin{equation}
+\left.\frac{\partial C}{\partial y}\right|_{y=\pm W/2} = \frac{C_{\mathrm{ref}}}{W}\frac{\partial C^*}{\partial y^*} = 0
+\;\Rightarrow\;
+\left.\frac{\partial C^*}{\partial y^*}\right|_{y^*=-0.5} = 0, \qquad
+\left.\frac{\partial C^*}{\partial y^*}\right|_{y^*=0.5} = 0
+\end{equation}
+
+Inlet:
+\begin{equation}
+C^*(0, y^*, t^*) = 0
+\end{equation}
+
+Outlet:
+\begin{equation}
+\left.\frac{\partial C}{\partial x}\right|_{x=5W} = \frac{C_{\mathrm{ref}}}{W}\frac{\partial C^*}{\partial x^*} = 0
+\;\Rightarrow\;
+\left.\frac{\partial C^*}{\partial x^*}\right|_{x^*=5} = 0
+\end{equation}
+
+Initial condition ($x_c = 0.9W$, $y_c = 0$, $R = 0.2W$):
+\begin{equation}
+r = \sqrt{(x - x_c)^2 + (y - y_c)^2}, \qquad x_c = W x_c^*, \quad y_c = W y_c^*
+\end{equation}
+\begin{equation}
+r^* = \sqrt{(x^* - x_c^*)^2 + (y^* - y_c^*)^2}, \qquad (x_c^*, y_c^*) = (0.9, 0), \qquad R^* = 0.2
+\end{equation}
+\begin{equation}
+C^*(x^*, y^*, 0) =
+\begin{cases}
+\dfrac{1}{2}\left[1 + \cos\left(\dfrac{\pi r^*}{R^*}\right)\right], & r^* \le R^* \\[2ex]
+0, & r^* > R^*
+\end{cases}
+\end{equation}
+
+\subsection{Fully implicit finite-difference equations}
+
+Backward Euler in time:
+\begin{equation}
+\frac{\partial C^*}{\partial t^*} \approx \frac{C_{i,j}^{n+1} - C_{i,j}^{n}}{\Delta t^*}
+\end{equation}
+
+Central difference for advection:
+\begin{equation}
+u_j^*\frac{\partial C^*}{\partial x^*} \approx u_j^*\,\frac{C_{i+1,j}^{n+1} - C_{i-1,j}^{n+1}}{2\Delta x^*},
+\qquad u_j^* = \frac{3}{2}Pe\left[1 - 4y_j^{*2}\right]
+\end{equation}
+
+Central differences for diffusion:
+\begin{align}
+\frac{\partial^2 C^*}{\partial x^{*2}} &\approx \frac{C_{i+1,j}^{n+1} - 2C_{i,j}^{n+1} + C_{i-1,j}^{n+1}}{\Delta x^{*2}} \\
+\frac{\partial^2 C^*}{\partial y^{*2}} &\approx \frac{C_{i,j+1}^{n+1} - 2C_{i,j}^{n+1} + C_{i,j-1}^{n+1}}{\Delta y^{*2}}
+\end{align}
+
+Substituting, with $\Delta x^* = \Delta y^* = h^*$:
+\begin{equation}
+\frac{C_{i,j}^{n+1} - C_{i,j}^{n}}{\Delta t^*}
++ u_j^*\,\frac{C_{i+1,j}^{n+1} - C_{i-1,j}^{n+1}}{2h^*}
+= \frac{C_{i+1,j}^{n+1} - 2C_{i,j}^{n+1} + C_{i-1,j}^{n+1}}{h^{*2}}
++ \frac{C_{i,j+1}^{n+1} - 2C_{i,j}^{n+1} + C_{i,j-1}^{n+1}}{h^{*2}}
+\end{equation}
+
+\begin{equation}
+C_{i,j}^{n} = C_{i,j}^{n+1} - \frac{\Delta t^*}{h^{*2}}\left[
+\left(1 - \frac{h^* u_j^*}{2}\right)C_{i+1,j}^{n+1}
++ \left(1 + \frac{h^* u_j^*}{2}\right)C_{i-1,j}^{n+1}
++ C_{i,j+1}^{n+1} + C_{i,j-1}^{n+1} - 4C_{i,j}^{n+1}\right]
+\end{equation}
+
+Interior equation:
+\begin{equation}
+\boxed{C_{i,j}^{n} = A\,C_{i,j}^{n+1} + B_j\,C_{i+1,j}^{n+1} + \Cc_j\,C_{i-1,j}^{n+1} + D\,C_{i,j+1}^{n+1} + D\,C_{i,j-1}^{n+1}}
+\end{equation}
+\begin{equation}
+A = 1 + \frac{4\Delta t^*}{h^{*2}}, \qquad
+B_j = \left(\frac{u_j^*}{2h^*} - \frac{1}{h^{*2}}\right)\Delta t^*, \qquad
+\Cc_j = -\left(\frac{u_j^*}{2h^*} + \frac{1}{h^{*2}}\right)\Delta t^*, \qquad
+D = -\frac{\Delta t^*}{h^{*2}}
+\end{equation}
+
+\subsection{Boundary conditions}
+
+Grid: $N$ intervals in $x^*$, $M$ in $y^*$; nodes $i = 0,\dots,N$, $j = 0,\dots,M$;
+$N = 50$, $M = 10$ ($N + 1 = 51$ nodes in $x^*$).
+
+Ghost nodes:
+\begin{align}
+\text{Outlet:}\quad & \left.\frac{\partial C^*}{\partial x^*}\right|_{x^*=5} \approx \frac{C_{N+1,j} - C_{N,j}}{h^*} = 0 \;\Rightarrow\; C_{N+1,j} = C_{N,j} \\
+\text{Upper wall:}\quad & \left.\frac{\partial C^*}{\partial y^*}\right|_{y^*=0.5} \approx \frac{C_{i,M+1} - C_{i,M}}{h^*} = 0 \;\Rightarrow\; C_{i,M+1} = C_{i,M} \\
+\text{Lower wall:}\quad & \left.\frac{\partial C^*}{\partial y^*}\right|_{y^*=-0.5} \approx \frac{C_{i,0} - C_{i,-1}}{h^*} = 0 \;\Rightarrow\; C_{i,0} = C_{i,-1}
+\end{align}
+
+Corners:
+\begin{align}
+\text{Upper right:}\quad & C_{N+1,M} = C_{N,M}, \qquad C_{N,M+1} = C_{N,M} \\
+\text{Lower right:}\quad & C_{N+1,0} = C_{N,0}, \qquad C_{N,0} = C_{N,-1} \\
+\text{Upper left:}\quad & C_{0,M}^{n+1} = 0 \\
+\text{Lower left:}\quad & C_{0,0}^{n+1} = 0
+\end{align}
+
+Boundary equations:
+\begin{align}
+\text{Outlet } (i = N,\ 1 \le j \le M-1):\quad & C_{N,j}^{n} = (A + B_j)\,C_{N,j}^{n+1} + \Cc_j\,C_{N-1,j}^{n+1} + D\,C_{N,j+1}^{n+1} + D\,C_{N,j-1}^{n+1} \\
+\text{Upper wall } (j = M,\ 1 \le i \le N-1):\quad & C_{i,M}^{n} = (A + D)\,C_{i,M}^{n+1} + B_M\,C_{i+1,M}^{n+1} + \Cc_M\,C_{i-1,M}^{n+1} + D\,C_{i,M-1}^{n+1} \\
+\text{Lower wall } (j = 0,\ 1 \le i \le N-1):\quad & C_{i,0}^{n} = (A + D)\,C_{i,0}^{n+1} + B_0\,C_{i+1,0}^{n+1} + \Cc_0\,C_{i-1,0}^{n+1} + D\,C_{i,1}^{n+1} \\
+\text{Upper-right corner:}\quad & C_{N,M}^{n} = (A + B_M + D)\,C_{N,M}^{n+1} + \Cc_M\,C_{N-1,M}^{n+1} + D\,C_{N,M-1}^{n+1} \\
+\text{Lower-right corner:}\quad & C_{N,0}^{n} = (A + B_0 + D)\,C_{N,0}^{n+1} + \Cc_0\,C_{N-1,0}^{n+1} + D\,C_{N,1}^{n+1} \\
+\text{Inlet } (i = 0,\ 0 \le j \le M):\quad & C_{0,j}^{n+1} = 0
+\end{align}
+
+Ranges ($N = 50$, $M = 10$):
+\begin{equation}
+\text{walls: } 1 \le i \le N-1 = 49, \qquad \text{outlet: } 1 \le j \le M-1 = 9
+\end{equation}
+
+At the walls:
+\begin{equation}
+y^* = \pm 0.5 \;\Rightarrow\; u^* = 0 \;\Rightarrow\; B = \Cc = D
+\end{equation}
+
+\subsection{Gauss--Seidel iteration}
+
+Interior ($1 \le i \le N-1$, $1 \le j \le M-1$):
+\begin{equation}
+C_{i,j}^{(k+1)} = \frac{C_{i,j}^{n} - B_j\,C_{i+1,j}^{(k)} - \Cc_j\,C_{i-1,j}^{(k+1)} - D\,C_{i,j+1}^{(k)} - D\,C_{i,j-1}^{(k+1)}}{A}
+\end{equation}
+
+Outlet ($i = N$, $1 \le j \le M-1$):
+\begin{equation}
+C_{N,j}^{(k+1)} = \frac{C_{N,j}^{n} - \Cc_j\,C_{N-1,j}^{(k+1)} - D\,C_{N,j+1}^{(k)} - D\,C_{N,j-1}^{(k+1)}}{A + B_j}
+\end{equation}
+
+Upper wall ($j = M$, $1 \le i \le N-1$):
+\begin{equation}
+C_{i,M}^{(k+1)} = \frac{C_{i,M}^{n} - B_M\,C_{i+1,M}^{(k)} - \Cc_M\,C_{i-1,M}^{(k+1)} - D\,C_{i,M-1}^{(k+1)}}{A + D}
+\end{equation}
+
+Lower wall ($j = 0$, $1 \le i \le N-1$):
+\begin{equation}
+C_{i,0}^{(k+1)} = \frac{C_{i,0}^{n} - B_0\,C_{i+1,0}^{(k)} - \Cc_0\,C_{i-1,0}^{(k+1)} - D\,C_{i,1}^{(k)}}{A + D}
+\end{equation}
+
+Upper-right corner:
+\begin{equation}
+C_{N,M}^{(k+1)} = \frac{C_{N,M}^{n} - \Cc_M\,C_{N-1,M}^{(k+1)} - D\,C_{N,M-1}^{(k+1)}}{A + B_M + D}
+\end{equation}
+
+Lower-right corner:
+\begin{equation}
+C_{N,0}^{(k+1)} = \frac{C_{N,0}^{n} - \Cc_0\,C_{N-1,0}^{(k+1)} - D\,C_{N,1}^{(k)}}{A + B_0 + D}
+\end{equation}
+
+Inlet:
+\begin{equation}
+C_{0,j} = 0
+\end{equation}
+
+Relaxation ($\tilde{C}_{i,j}$ = value from the Gauss--Seidel equations above, $\omega = 1.0$):
+\begin{equation}
+C_{i,j}^{(k+1)} = (1 - \omega)\,C_{i,j}^{(k)} + \omega\,\tilde{C}_{i,j}
+\end{equation}
+
+Convergence criterion:
+\begin{equation}
+\varepsilon_{GS} = \frac{\max\left|C^{(k)} - C^{(k-1)}\right|}{\max\left|C^{(k)}\right|} < 10^{-6}
+\end{equation}
+
+\section{T2: Grid Convergence}
+
+\section{T3: Time-Step Study}
+
+\section{T4: Mass Conservation}
+
+\end{document}
