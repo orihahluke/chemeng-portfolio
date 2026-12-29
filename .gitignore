@@ -12,8 +12,12 @@ __pycache__/
 venv/
 env/
 
-# Pickled results
+# Pickled / MATLAB results
 *.pkl
+*.mat
+*.asv
+*.m~
+octave-workspace
 
 # IDE / OS
 .spyproject/

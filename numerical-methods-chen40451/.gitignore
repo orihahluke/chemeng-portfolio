@@ -1,3 +1,10 @@
 __pycache__/
 *.pkl
+*.mat
+*.asv
+*.m~
+octave-workspace
 .DS_Store
+T2_*.pdf
+T3_*.pdf
+T4_*.pdf
